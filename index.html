@@ -127,6 +127,7 @@ function render(){
       <div class="card"><div class="k">Margin bisa dipakai</div><div class="v">${av.toFixed(2)}</div><div class="r">${mpct.toFixed(0)}% ekuitas ${mpct >= 30 ? '🟢' : mpct >= 10 ? '🟡' : '🔴'}</div></div>
       <div class="card"><div class="k">Posisi terbuka</div><div class="v">${pos.length}</div><div class="r">margin terpakai ${(+b.used || 0).toFixed(2)}</div></div>
     </div>
+    ${D.health ? `<div class="item" style="display:flex;gap:10px;align-items:center"><span style="font-size:20px">${D.health.icon}</span><div><b>Kesehatan sinyal ${D.health.hours}j: ${({kuat:'KUAT',netral:'NETRAL',lemah:'LEMAH',data:'DATA KURANG'})[D.health.status]}</b><div class="note" style="margin:0">win ${D.health.win}% · rata-rata ${D.health.avg_r>0?'+':''}${D.health.avg_r}R · ${D.health.n} sinyal${D.health.status==='lemah'?' · pasar sedang tidak cocok':''}</div></div></div>` : ''}
     <div class="tabs">${[['pos','Posisi'],['sig','Sinyal'],['real','Hasil asli'],['trk','Tracker']].map(([k,l]) => `<button class="${TAB===k?'on':''}" onclick="TAB='${k}';store.set('vonk_tab','${k}');render()">${l}</button>`).join('')}</div>`;
   if (TAB === 'pos'){
     if (!pos.length) h += `<p class="mut">Tidak ada posisi terbuka.</p>`;
