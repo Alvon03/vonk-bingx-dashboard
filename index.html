@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="robots" content="noindex,nofollow">
+<title>Vonk Bingx Dashboard</title>
+<style>
+:root{--bg:#0d1117;--card:#151b23;--line:#252d38;--txt:#e6edf3;--mut:#8b96a5;--green:#2ec27e;--red:#f0506e;--amber:#f5b83d;--violet:#a78bfa}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:max(12px,env(safe-area-inset-top)) 12px 40px}
+h1{font-size:18px;margin:2px 0 2px}h1 b{color:var(--amber)}
+h2{font-size:15px;margin:20px 0 8px}
+.mut{color:var(--mut)}.up{color:var(--green)}.down{color:var(--red)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pill{font-size:12px;padding:3px 9px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill.ok{color:var(--green);border-color:#1f5f43}.pill.old{color:var(--amber);border-color:#6b5320}.pill.bad{color:var(--red);border-color:#6b2433}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.k{font-size:12px;color:var(--mut)}.v{font-size:20px;font-weight:700;margin-top:2px}.r{font-size:12px;color:var(--mut)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:16px 0 4px;padding-bottom:2px}
+.tabs button{flex:0 0 auto;background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:99px;padding:7px 13px;font-size:13px}
+.tabs button.on{color:var(--txt);border-color:var(--amber)}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:8px}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.side{font-size:11px;font-weight:700;padding:2px 7px;border-radius:6px}
+.side.LONG{background:#12352a;color:var(--green)}.side.SHORT{background:#3a1622;color:var(--red)}
+.prog{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--mut);margin-top:4px}
+.track{position:relative;height:6px;border-radius:9px;background:linear-gradient(90deg,#5a1f2c,#2b313b 50%,#174a35);margin:8px 0 2px}
+.dot{position:absolute;top:-3px;width:12px;height:12px;border-radius:50%;background:var(--txt);border:2px solid var(--bg);transform:translateX(-50%)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}th{color:var(--mut);font-weight:500}
+.lock{max-width:380px;margin:12vh auto 0;text-align:center}
+input{width:100%;background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font-size:16px;margin-top:12px}
+.btn{width:100%;margin-top:10px;background:var(--amber);color:#111;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:15px}
+label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:10px;font-size:13px;color:var(--mut)}
+.err{color:var(--red);margin-top:10px;font-size:13px}
+.note{font-size:12px;color:var(--mut);margin-top:6px}
+.tag{font-size:11px;color:var(--violet)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const OWNER = 'Alvon03', REPO = 'vonk-bingx-dashboard', BRANCH = 'data', FILE = 'data.enc.json';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const store = { get(k){ try{ return localStorage.getItem(k) }catch(e){ return null } }, set(k,v){ try{ v==null?localStorage.removeItem(k):localStorage.setItem(k,v) }catch(e){} } };
+let PW = store.get('vonk_pw') || '';
+let D = null, TAB = store.get('vonk_tab') || 'pos', KEYCACHE = {}, lastEtag = null, loadErr = '';
+
+async function keys(pw, salt, iter){
+  const id = pw + '\u0000' + salt + ':' + iter;
+  if (KEYCACHE[id]) return KEYCACHE[id];
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  const bits = new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:b64(salt), iterations:iter}, base, 512));
+  const mk = k => crypto.subtle.importKey('raw', k, {name:'HMAC', hash:'SHA-256'}, false, ['sign','verify']);
+  const k = {ek: await mk(bits.slice(0,32)), mk: await mk(bits.slice(32))};
+  KEYCACHE = {[id]: k};
+  return k;
+}
+async function open_(env, pw){
+  const k = await keys(pw, env.salt, env.iter);
+  const nonce = b64(env.nonce), ct = b64(env.ct), tag = b64(env.tag);
+  const macIn = new Uint8Array(nonce.length + ct.length); macIn.set(nonce); macIn.set(ct, nonce.length);
+  if (!await crypto.subtle.verify('HMAC', k.mk, tag, macIn)) throw new Error('PASSWORD');
+  const n = Math.ceil(ct.length / 32), jobs = [];
+  for (let i = 0; i < n; i++){ const blk = new Uint8Array(20); blk.set(nonce); new DataView(blk.buffer).setUint32(16, i); jobs.push(crypto.subtle.sign('HMAC', k.ek, blk)); }
+  const ks = await Promise.all(jobs), pt = new Uint8Array(ct.length);
+  for (let i = 0; i < ct.length; i++) pt[i] = ct[i] ^ new Uint8Array(ks[i >> 5])[i & 31];
+  const stream = new Blob([pt]).stream().pipeThrough(new DecompressionStream('deflate'));
+  return JSON.parse(await new Response(stream).text());
+}
+async function fetchEnv(){
+  // utama: API GitHub (segar ±1 menit); cadangan: raw (bisa tertunda ±5 menit)
+  try{
+    const r = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${FILE}?ref=${BRANCH}`, {headers:{Accept:'application/vnd.github.raw+json'}, cache:'no-cache'});
+    if (r.ok) return await r.json();
+  }catch(e){}
+  const r = await fetch(`https://raw.githubusercontent.com/${OWNER}/${REPO}/${BRANCH}/${FILE}?t=${Date.now()}`);
+  if (!r.ok) throw new Error('Data belum ada di GitHub (HTTP ' + r.status + ')');
+  return await r.json();
+}
+async function load(){
+  try{
+    const env = await fetchEnv();
+    D = await open_(env, PW); loadErr = '';
+  }catch(e){
+    if (e.message === 'PASSWORD'){ PW = ''; store.set('vonk_pw', null); lockScreen('Password salah.'); return; }
+    loadErr = e.message || String(e);
+  }
+  render();
+}
+function lockScreen(msg){
+  $('#app').innerHTML = `<div class="lock"><h1><b>VONK</b> Bingx Dashboard</h1><p class="mut">Data akun terenkripsi. Masukkan password dashboard (sama dengan <code>github_dashboard.password</code> di config.json).</p>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Password"><label><input id="rem" type="checkbox" style="width:auto;margin:0" checked> Ingat di HP ini</label>
+  <button class="btn" id="go">Buka</button>${msg?`<div class="err">${esc(msg)}</div>`:''}<p class="note">Halaman ini hanya untuk melihat. Eksekusi & tutup posisi lewat bot Telegram.</p></div>`;
+  const go = async () => { PW = $('#pw').value; if (!PW) return; if ($('#rem').checked) store.set('vonk_pw', PW); $('#go').textContent = 'Membuka…'; await load(); };
+  $('#go').onclick = go; $('#pw').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+const fp = v => { v = +v; if (!isFinite(v) || v === 0) return '-'; const a = Math.abs(v); return v.toFixed(a >= 1000 ? 1 : a >= 1 ? 4 : a >= 0.01 ? 5 : 8).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,''); };
+const n2 = (v, sg) => `<span class="${v>=0?'up':'down'}">${sg && v>0 ? '+' : ''}${(+v).toFixed(2)}</span>`;
+const rp = v => D && D.idr_rate ? `${v<0?'-':''}Rp${Math.round(Math.abs(v) * D.idr_rate).toLocaleString('id-ID')}` : '';
+const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'baru saja' : m < 60 ? m + ' mnt lalu' : (m/60).toFixed(1) + ' jam lalu'; };
+const tm = t => t ? new Date(t).toLocaleString('id-ID', {day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit'}) : '-';
+
+function render(){
+  if (!D){ $('#app').innerHTML = `<div class="lock"><p class="mut">${loadErr ? esc(loadErr) : 'Memuat…'}</p></div>`; return; }
+  const age = (Date.now() - D.at) / 60000, b = D.balance || {}, pos = D.positions || [], ords = D.orders || [];
+  const st = age < 6 ? ['ok', 'diperbarui ' + ago(D.at)] : age < 30 ? ['old', 'data lama: ' + ago(D.at)] : ['bad', 'TIDAK UPDATE sejak ' + tm(D.at) + ' (laptop/screener mati?)'];
+  const unr = +b.unrealized || 0, eq = +b.equity || 0, av = +b.available || 0;
+  const mpct = eq ? av / eq * 100 : 0;
+  let h = `<div class="bar"><h1><b>VONK</b> Bingx Dashboard</h1><span class="pill ${st[0]}">${st[1]}</span></div>
+    <div class="note">${D.mode === 'live' ? 'AKUN ASLI' : 'DEMO'} · hanya lihat · ${loadErr ? '<span class="down">' + esc(loadErr) + '</span>' : 'cek ulang tiap 1 menit'}</div>
+    <div class="cards">
+      <div class="card"><div class="k">Ekuitas</div><div class="v">${eq.toFixed(2)}</div><div class="r">${rp(eq)}</div></div>
+      <div class="card"><div class="k">PnL berjalan</div><div class="v">${n2(unr, true)}</div><div class="r">${rp(unr)}</div></div>
+      <div class="card"><div class="k">Margin bisa dipakai</div><div class="v">${av.toFixed(2)}</div><div class="r">${mpct.toFixed(0)}% ekuitas ${mpct >= 30 ? '🟢' : mpct >= 10 ? '🟡' : '🔴'}</div></div>
+      <div class="card"><div class="k">Posisi terbuka</div><div class="v">${pos.length}</div><div class="r">margin terpakai ${(+b.used || 0).toFixed(2)}</div></div>
+    </div>
+    <div class="tabs">${[['pos','Posisi'],['sig','Sinyal'],['real','Hasil asli'],['trk','Tracker']].map(([k,l]) => `<button class="${TAB===k?'on':''}" onclick="TAB='${k}';store.set('vonk_tab','${k}');render()">${l}</button>`).join('')}</div>`;
+  if (TAB === 'pos'){
+    if (!pos.length) h += `<p class="mut">Tidak ada posisi terbuka.</p>`;
+    for (const p of pos.slice().sort((a,b) => Math.abs(b.unrealized) - Math.abs(a.unrealized))){
+      const sl = ords.find(o => o.symbol === p.symbol && o.type === 'STOP_MARKET'), tp = ords.find(o => o.symbol === p.symbol && o.type === 'TAKE_PROFIT_MARKET');
+      const slp = sl && +sl.stopPrice, tpp = tp && +tp.stopPrice, m = +p.markPrice;
+      let bar = '';
+      if (slp && tpp && m){ let f = (m - slp) / (tpp - slp); f = Math.max(0, Math.min(1, f)); bar = `<div class="track"><span class="dot" style="left:${(f*100).toFixed(1)}%"></span></div><div class="row prog"><span>SL ${fp(slp)}</span><span>${Math.round(f*100)}% ke TP</span><span>TP ${fp(tpp)}</span></div>`; }
+      else bar = `<div class="prog">${sl ? 'SL ' + fp(slp) : '⚠️ tanpa SL'} · ${tp ? 'TP ' + fp(tpp) : 'tanpa TP'}</div>`;
+      const pct = p.margin ? p.unrealized / p.margin * 100 : 0;
+      h += `<div class="item"><div class="row"><div><span class="side ${p.side}">${p.side}</span> <b>${esc(p.symbol)}</b> <span class="mut">${p.leverage}x</span></div><div><b>${n2(p.unrealized, true)}</b> <span class="mut">(${pct.toFixed(1)}%)</span></div></div>
+        <div class="row prog"><span>masuk ${fp(p.avgPrice)} → ${fp(m)}</span><span>${rp(p.unrealized)}</span></div>${bar}</div>`;
+    }
+  } else if (TAB === 'sig'){
+    const s = (D.signals || []).slice().sort((a,b) => b.created - a.created);
+    if (!s.length) h += `<p class="mut">Belum ada sinyal aktif.</p>`;
+    for (const x of s.slice(0, 40)){
+      const risk = Math.abs(x.entry - x.sl), mv = x.now && risk ? ((x.side === 'LONG' ? x.now - x.entry : x.entry - x.now) / risk) : null;
+      h += `<div class="item"><div class="row"><div><span class="side ${x.side}">${x.side}</span> <b>${esc(x.symbol)}</b>${x.executed ? ' <span class="up">✓ dieksekusi</span>' : ''}</div><div class="mut">skor <b style="color:var(--txt)">${x.score}</b></div></div>
+        <div class="note">${esc(x.style)} · ${esc(x.setup)} · ${ago(x.created)}</div>
+        <div class="row prog"><span>E ${fp(x.entry)}</span><span class="down">SL ${fp(x.sl)} (-${x.risk_pct}%)</span><span class="up">TP ${fp(x.tp)} (+${x.tp_pct}%)</span></div>
+        <div class="note">${mv == null ? '' : 'sekarang ' + (mv > 0 ? '+' : '') + mv.toFixed(2) + 'R · '}${x.hist ? 'sinyal serupa rata-rata ' + (x.hist.avg_r > 0 ? '+' : '') + x.hist.avg_r + 'R (' + x.hist.n + ')' : ''}</div></div>`;
+    }
+  } else if (TAB === 'real'){
+    const R = D.real || {}, sm = R.summary || {}, L = sm.ledger || {};
+    h += `<div class="cards"><div class="card"><div class="k">Hasil bersih trading</div><div class="v">${n2(sm.trade_net || 0, true)}</div><div class="r">${rp(sm.trade_net || 0)}</div></div>
+      <div class="card"><div class="k">Posisi ditutup</div><div class="v">${sm.closed || 0}</div><div class="r">win ${sm.closed ? Math.round(sm.win / sm.closed * 100) : 0}%</div></div>
+      <div class="card"><div class="k">Biaya trading</div><div class="v">${n2(L.TRADING_FEE || 0, true)}</div></div><div class="card"><div class="k">Funding</div><div class="v">${n2(L.FUNDING_FEE || 0, true)}</div></div></div>`;
+    for (const [name, rows] of Object.entries(R.groups || {})){
+      h += `<h2>Per ${esc(name)}</h2><table><tr><th>${esc(name)}</th><th>Posisi</th><th>Win</th><th>Bersih</th><th>PF</th></tr>${rows.map(g => `<tr><td>${esc(g.group)}</td><td>${g.n}</td><td>${g.winrate}%</td><td>${n2(g.net, true)}</td><td>${g.pf ?? '-'}</td></tr>`).join('')}</table>`;
+    }
+    h += `<h2>Per hari</h2><table>${(R.days || []).map(d => `<tr><td>${d.day}</td><td>${n2(d.net, true)}</td><td class="mut">${rp(d.net)}</td></tr>`).join('')}</table><h2>Posisi terakhir ditutup</h2>`;
+    for (const p of (R.positions || []).slice(0, 25)) h += `<div class="item"><div class="row"><div><span class="side ${p.side}">${p.side}</span> <b>${esc(p.symbol)}</b> <span class="tag">${esc(p.source)}</span></div><b>${n2(p.net, true)}</b></div><div class="note">${tm(p.close)} · ${fp(p.entry)} → ${fp(p.exit)} · ${p.lev}x${p.r_mult == null ? '' : ' · ' + (p.r_mult > 0 ? '+' : '') + p.r_mult + 'R'}</div></div>`;
+  } else {
+    h += `<table><tr><th>Strategi</th><th>Selesai</th><th>Win</th><th>Total R</th></tr>${(D.stats || []).map(g => `<tr><td>${esc(g.group)}</td><td>${g.n}</td><td>${g.winrate}%</td><td class="${g.total_r >= 0 ? 'up' : 'down'}">${g.total_r > 0 ? '+' : ''}${g.total_r}R</td></tr>`).join('')}</table>`;
+  }
+  h += `<p class="note" style="margin-top:22px">Kurs 1 USDT = Rp${D.idr_rate ? Math.round(D.idr_rate).toLocaleString('id-ID') : '-'} · <a href="#" style="color:var(--mut)" onclick="store.set('vonk_pw',null);PW='';lockScreen();return false">kunci / ganti password</a></p>`;
+  $('#app').innerHTML = h;
+}
+if (PW) load(); else lockScreen();
+setInterval(() => { if (PW) load(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && PW) load(); });
+</script>
+</body>
+</html>
