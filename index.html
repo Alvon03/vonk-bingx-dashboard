@@ -145,7 +145,7 @@ function render(){
     if (!s.length) h += `<p class="mut">Belum ada sinyal aktif.</p>`;
     for (const x of s.slice(0, 40)){
       const risk = Math.abs(x.entry - x.sl), mv = x.now && risk ? ((x.side === 'LONG' ? x.now - x.entry : x.entry - x.now) / risk) : null;
-      h += `<div class="item"><div class="row"><div><span class="side ${x.side}">${x.side}</span> <b>${esc(x.symbol)}</b>${x.executed ? ' <span class="up">✓ dieksekusi</span>' : ''}</div><div class="mut">skor <b style="color:var(--txt)">${x.score}</b></div></div>
+      h += `<div class="item"><div class="row"><div>${(x.priority || x.setup === 'Breakout Volume') ? '⭐ ' : ''}<span class="side ${x.side}">${x.side}</span> <b>${esc(x.symbol)}</b>${x.executed ? ' <span class="up">✓ dieksekusi</span>' : ''}</div><div class="mut">skor <b style="color:var(--txt)">${x.score}</b></div></div>
         <div class="note">${esc(x.style)} · ${esc(x.setup)} · ${ago(x.created)}</div>
         <div class="row prog"><span>E ${fp(x.entry)}</span><span class="down">SL ${fp(x.sl)} (-${x.risk_pct}%)</span><span class="up">TP ${fp(x.tp)} (+${x.tp_pct}%)</span></div>
         <div class="note">${mv == null ? '' : 'sekarang ' + (mv > 0 ? '+' : '') + mv.toFixed(2) + 'R · '}${x.hist ? 'sinyal serupa rata-rata ' + (x.hist.avg_r > 0 ? '+' : '') + x.hist.avg_r + 'R (' + x.hist.n + ')' : ''}</div></div>`;
