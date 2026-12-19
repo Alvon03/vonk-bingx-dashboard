@@ -6,6 +6,14 @@
 <meta name="theme-color" content="#0d1117">
 <meta name="robots" content="noindex,nofollow">
 <title>Vonk Bingx Dashboard</title>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VONK BingX">
 <style>
 :root{--bg:#0d1117;--card:#151b23;--line:#252d38;--txt:#e6edf3;--mut:#8b96a5;--green:#2ec27e;--red:#f0506e;--amber:#f5b83d;--violet:#a78bfa}
 *{box-sizing:border-box}
@@ -93,7 +101,7 @@ async function load(){
   render();
 }
 function lockScreen(msg){
-  $('#app').innerHTML = `<div class="lock"><h1><b>VONK</b> Bingx Dashboard</h1><p class="mut">Data akun terenkripsi. Masukkan password dashboard (sama dengan <code>github_dashboard.password</code> di config.json).</p>
+  $('#app').innerHTML = `<div class="lock"><img src="icon-192.png" alt="" width="96" height="96" style="border-radius:22px;margin-bottom:8px"><h1><b>VONK</b> Bingx Dashboard</h1><p class="mut">Data akun terenkripsi. Masukkan password dashboard (sama dengan <code>github_dashboard.password</code> di config.json).</p>
   <input id="pw" type="password" autocomplete="current-password" placeholder="Password"><label><input id="rem" type="checkbox" style="width:auto;margin:0" checked> Ingat di HP ini</label>
   <button class="btn" id="go">Buka</button>${msg?`<div class="err">${esc(msg)}</div>`:''}<p class="note">Halaman ini hanya untuk melihat. Eksekusi & tutup posisi lewat bot Telegram.</p></div>`;
   const go = async () => { PW = $('#pw').value; if (!PW) return; if ($('#rem').checked) store.set('vonk_pw', PW); $('#go').textContent = 'Membuka…'; await load(); };
@@ -111,7 +119,7 @@ function render(){
   const st = age < 6 ? ['ok', 'diperbarui ' + ago(D.at)] : age < 30 ? ['old', 'data lama: ' + ago(D.at)] : ['bad', 'TIDAK UPDATE sejak ' + tm(D.at) + ' (laptop/screener mati?)'];
   const unr = +b.unrealized || 0, eq = +b.equity || 0, av = +b.available || 0;
   const mpct = eq ? av / eq * 100 : 0;
-  let h = `<div class="bar"><h1><b>VONK</b> Bingx Dashboard</h1><span class="pill ${st[0]}">${st[1]}</span></div>
+  let h = `<div class="bar"><h1 style="display:flex;align-items:center;gap:8px"><img src="icon-192.png" alt="" width="28" height="28" style="border-radius:7px"><span><b>VONK</b> Bingx Dashboard</span></h1><span class="pill ${st[0]}">${st[1]}</span></div>
     <div class="note">${D.mode === 'live' ? 'AKUN ASLI' : 'DEMO'} · hanya lihat · ${loadErr ? '<span class="down">' + esc(loadErr) + '</span>' : 'cek ulang tiap 1 menit'}</div>
     <div class="cards">
       <div class="card"><div class="k">Ekuitas</div><div class="v">${eq.toFixed(2)}</div><div class="r">${rp(eq)}</div></div>
