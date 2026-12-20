@@ -127,6 +127,17 @@ function render(){
       <div class="card"><div class="k">Margin bisa dipakai</div><div class="v">${av.toFixed(2)}</div><div class="r">${mpct.toFixed(0)}% ekuitas ${mpct >= 30 ? '🟢' : mpct >= 10 ? '🟡' : '🔴'}</div></div>
       <div class="card"><div class="k">Posisi terbuka</div><div class="v">${pos.length}</div><div class="r">margin terpakai ${(+b.used || 0).toFixed(2)}</div></div>
     </div>
+    ${(() => { const sc = D.screener; if (!sc) return ''; const all = (D.stats || []).find(g => g.group === 'SEMUA');
+      return `<h2 style="margin-top:14px">Screener</h2><div class="cards" style="grid-template-columns:1fr 1fr 1fr">
+      <div class="card"><div class="k">Total coin</div><div class="v">${sc.total}</div></div>
+      <div class="card"><div class="k">Di-scan detail</div><div class="v">${sc.deep}</div></div>
+      <div class="card"><div class="k">Sinyal aktif</div><div class="v">${sc.active}</div></div>
+      <div class="card"><div class="k">Cocok Scalping</div><div class="v">${sc.scalp}</div></div>
+      <div class="card"><div class="k">Cocok Intraday</div><div class="v">${sc.intra}</div></div>
+      <div class="card"><div class="k">Win rate tracker</div><div class="v">${all ? all.winrate + '%' : '-'}</div><div class="r">${all ? all.n + ' sinyal' : ''}</div></div>
+      </div>
+      <div class="cards" style="grid-template-columns:1fr 1fr"><div class="card"><div class="k">Total hasil tracker</div><div class="v ${all && all.total_r >= 0 ? 'up' : 'down'}">${all ? (all.total_r > 0 ? '+' : '') + all.total_r + 'R' : '-'}</div></div>
+      ${sc.v2 ? `<div class="card"><div class="k">🧪 Uji v2 ${sc.v2.passed ? '(LULUS)' : ''}</div><div class="v ${sc.v2.avg_r >= 0 ? 'up' : 'down'}">${sc.v2.n ? (sc.v2.avg_r > 0 ? '+' : '') + sc.v2.avg_r + 'R' : '-'}</div><div class="r">${sc.v2.n} selesai · ${sc.v2.open} jalan · win ${sc.v2.win}%</div></div>` : ''}</div>`; })()}
     ${D.health ? `<div class="item" style="display:flex;gap:10px;align-items:center"><span style="font-size:20px">${D.health.icon}</span><div><b>Kesehatan sinyal ${D.health.hours}j: ${({kuat:'KUAT',netral:'NETRAL',lemah:'LEMAH',data:'DATA KURANG'})[D.health.status]}</b><div class="note" style="margin:0">win ${D.health.win}% · rata-rata ${D.health.avg_r>0?'+':''}${D.health.avg_r}R · ${D.health.n} sinyal${D.health.status==='lemah'?' · pasar sedang tidak cocok':''}</div></div></div>` : ''}
     <div class="tabs">${[['pos','Posisi'],['sig','Sinyal'],['real','Hasil asli'],['trk','Tracker']].map(([k,l]) => `<button class="${TAB===k?'on':''}" onclick="TAB='${k}';store.set('vonk_tab','${k}');render()">${l}</button>`).join('')}</div>`;
   if (TAB === 'pos'){
